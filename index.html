@@ -136,7 +136,8 @@ input.txt:focus{border-color:var(--yellow);box-shadow:0 0 0 4px rgba(255,214,10,
 .field.ok{border-color:var(--lime);background:rgba(124,255,79,.12)}
 .field.bad{border-color:var(--orange)}
 .field label{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}
-.field .st{font-size:18px}
+.field .st{font-size:13px;font-weight:600;color:var(--yellow);text-align:right}
+.field.ok .st{font-size:18px}
 .field input{width:100%;padding:11px 12px;border-radius:12px;border:none;font:600 18px 'Fredoka';color:var(--ink);outline:none}
 .field input:disabled{background:#ddd}
 .timer{font-family:'Bungee';font-size:20px;opacity:.9}
@@ -244,7 +245,7 @@ canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:70}
     </div>
     <div class="card" style="margin-top:16px">
       <h3>¿Cómo se juega?</h3>
-      <p class="muted">Cada jugador recibe un número al registrarse. En la ronda 1, el #1 pone a girar el carrete de letras y el #2 lo detiene diciendo <b>¡BASTA!</b>. En la siguiente ronda gira el #2 y detiene el #3, y así sucesivamente; después del último le toca otra vez al #1. Con la letra que salga, todos llenan las categorías. El primero que llene <b>todas</b> las casillas puede presionar <b>¡BASTA!</b> y se detiene la escritura para todos. Cada respuesta vale <b>100</b> si nadie más la puso, <b>50</b> si alguien la repitió y <b>0</b> si está vacía, no empieza con la letra o la anularon. Gana quien llegue primero a la meta.</p>
+      <p class="muted">Cada jugador recibe un número al registrarse. En la ronda 1, el #1 pone a girar el carrete de letras y el #2 lo detiene diciendo <b>¡BASTA!</b>. En la siguiente ronda gira el #2 y detiene el #3, y así sucesivamente; después del último le toca otra vez al #1. Con la letra que salga, todos llenan las categorías. El primero que llene <b>todas</b> las casillas puede presionar <b>¡BASTA!</b> y se detiene la escritura para todos. Se deben escribir <b>palabras completas</b> (mínimo 3 letras, sin números; no se vale poner solo la letra). Cada respuesta vale <b>100</b> si nadie más la puso, <b>50</b> si alguien la repitió y <b>0</b> si está vacía, incompleta, no empieza con la letra o la anularon. Gana quien llegue primero a la meta.</p>
     </div>
   </section>
 
@@ -368,7 +369,21 @@ function norm(s){
   return (s || '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()
     .replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 }
-function startsOk(word, letra){ const n = norm(word); return !!n && !!letra && n[0] === letra.toLowerCase(); }
+const MIN_LETRAS = 3;   // mínimo de letras para que una palabra cuente
+/* Revisa que la respuesta sea una palabra completa: regresa '' si es válida o el motivo si no lo es */
+function wordProblem(word, letra){
+  const raw = (word || '').trim();
+  if (!raw) return 'vacía';
+  if (/[0-9]/.test(raw)) return 'Sin números';
+  const n = norm(raw), solo = n.replace(/ /g, '');
+  if (!letra || n[0] !== letra.toLowerCase()) return 'Debe empezar con ' + letra;
+  if (solo.length < MIN_LETRAS) return 'Escribe la palabra completa';
+  if (!/[aeiou]/.test(solo)) return 'Escribe la palabra completa';
+  if (/(.)\1\1/.test(solo)) return 'Escribe la palabra completa';
+  if (/[^aeiou ]{5,}/.test(n)) return 'Escribe la palabra completa';
+  return '';
+}
+function startsOk(word, letra){ return wordProblem(word, letra) === ''; }
 function colorOf(n){ return COLORS[(n - 1) % COLORS.length]; }
 function avatar(n, big){ return el('div', {class:'av' + (big ? ' lg' : ''), style:'background:' + colorOf(n), text:String(n)}); }
 function toast(msg, ms = 2600){ const t = el('div', {class:'toast', text:msg}); document.body.append(t); setTimeout(() => t.remove(), ms); }
@@ -790,7 +805,7 @@ function validateField(inp, silent){
   const ok = startsOk(v, L.letra);
   const was = o.f.classList.contains('ok');
   o.f.classList.toggle('ok', ok); o.f.classList.toggle('bad', !!v && !ok);
-  o.st.textContent = ok ? '✅' : (v ? '⚠️' : '');
+  o.st.textContent = ok ? '✅' : (v ? '⚠️ ' + wordProblem(v, L.letra) : '');
   if (ok && !was && !silent) sfx.pop();
   const total = L.categorias.length, done = Object.values(W.inputs).filter(x => x.f.classList.contains('ok')).length;
   $('wProg').style.width = (done / total * 100) + '%';
@@ -798,7 +813,7 @@ function validateField(inp, silent){
   const all = done === total && S.liga.estado === 'escribiendo';
   $('btnBasta').disabled = !all;
   $('btnBasta').classList.toggle('glow', all);
-  $('bastaHint').textContent = all ? '¡Ya puedes gritar BASTA! 🔥' : 'Llena todas las casillas con palabras que empiecen con la letra ' + L.letra + ' para poder gritar ¡BASTA!';
+  $('bastaHint').textContent = all ? '¡Ya puedes gritar BASTA! 🔥' : 'Llena todas las casillas con palabras completas que empiecen con la letra ' + L.letra + ' para poder gritar ¡BASTA!';
 }
 function collect(){ const o = {}; Object.entries(W.inputs).forEach(([c, x]) => o[c] = x.inp.value.trim()); return o; }
 function scheduleSave(){
